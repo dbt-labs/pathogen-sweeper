@@ -1,0 +1,53 @@
+# pathogen-sweeper configuration (non-secret). Secrets live in GitHub Actions secrets.
+
+github:
+  # REQUIRED: the GitHub org to scan (every non-archived repo in it).
+  org: your-github-org
+  include_archived: false
+  # Max concurrent SBOM requests during the per-repo fan-out. Kept low because the
+  # dependency-graph SBOM endpoint is expensive and trips GitHub's secondary rate
+  # limit under high concurrency. The client also retries 429/5xx with backoff.
+  max_workers: 6
+  # Per-request timeout (seconds) for GitHub REST calls.
+  request_timeout: 30
+
+bedrock:
+  # Region the assumed IAM role can invoke Bedrock in.
+  region: us-east-1
+  # Cross-region inference profile id (the `us.` prefix is required for on-demand
+  # Claude 4.x on Bedrock; the bare foundation-model id is not invokable on-demand).
+  model_id: us.anthropic.claude-sonnet-4-6
+  # Reachability is the highest-judgment LLM step (deciding whether a vuln is gated
+  # behind a specific code-usage pattern). Run it on a stronger model for fewer
+  # hallucinated API names. Opus 4.7+ dropped sampling params, so the client omits
+  # temperature for those automatically. Falls back to model_id if unset.
+  reachability_model_id: us.anthropic.claude-opus-4-8
+  # Optional heavier model for writeup prose; falls back to model_id if unset.
+  writeup_model_id: us.anthropic.claude-sonnet-4-6
+  max_tokens: 4096
+
+# Optional sink — disabled by default. To enable: set enabled: true, create a Notion
+# internal integration, share the assessments database + state page with it, store its
+# token as the NOTION_TOKEN secret, and fill in the ids below. See SETUP.md.
+notion:
+  # Assessments database id — assessment pages are created here.
+  database_id: ""
+  # Page id of the single row that holds discover-mode per-source watermarks.
+  state_page_id: ""
+  enabled: false
+
+# Optional sink — disabled by default. To enable: set enabled: true, create a Slack
+# app with chat:write, invite it to the channel, store its bot token as the
+# SLACK_BOT_TOKEN secret, and fill in the channel id below. See SETUP.md.
+slack:
+  # Channel id the bot posts assessments to (bot must be invited).
+  channel_id: ""
+  # Optional Slack user-group (subteam) id to @-mention on a hit, so on-call
+  # responders get a real notification (plain channel posts don't ping anyone).
+  # Leave empty to disable the mention.
+  alert_group_id: ""
+  enabled: false
+
+discover:
+  # Per-source watermarks are stored in Notion (see notion.state_page_id), not on disk.
+  sources_path: config/sources.yml

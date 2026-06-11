@@ -1,0 +1,43 @@
+[project]
+name = "pathogen-sweeper"
+version = "0.1.0"
+description = "Supply-chain impact assessor: detect which repos in a GitHub org are impacted by a CVE / compromised package, from GitHub's dependency graph. Runs in GitHub Actions; Bedrock for advisory parsing + report prose."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "dbt Labs" }]
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.35",
+    "requests>=2.32",
+    "packaging>=24.0",
+    "PyYAML>=6.0",
+    "feedparser>=6.0",
+]
+
+[project.scripts]
+ssc = "ssc.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "responses>=0.25",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ssc"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,68 @@
+name: assess
+
+# On-demand supply-chain impact assessment for a single target.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "CVE id, 'package[ range]', comma-list, or advisory URL"
+        required: true
+        type: string
+      input_type:
+        description: "Override input auto-detection"
+        required: false
+        type: choice
+        options: [auto, cve, package, url]
+        default: auto
+
+permissions:
+  contents: read
+  id-token: write   # required for AWS OIDC
+
+concurrency:
+  group: assess-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  assess:
+    runs-on: ubuntu-latest
+    # Mapped so the OIDC step can be gated on it (secrets can't be used in `if:`).
+    env:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+
+      - name: Set up uv + Python 3.12
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86  # v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Mint GitHub App token (org-wide read)
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3.2.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Configure AWS credentials (OIDC)
+        if: env.AWS_ROLE_ARN != ''   # skip when Bedrock/AWS isn't configured yet
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run assessment
+        env:
+          # Untrusted dispatch input is passed via env, never interpolated into the shell.
+          TARGET: ${{ inputs.target }}
+          INPUT_TYPE: ${{ inputs.input_type }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+        run: uv run ssc assess --target "$TARGET" --input-type "$INPUT_TYPE"

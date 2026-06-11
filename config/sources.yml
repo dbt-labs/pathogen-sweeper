@@ -1,0 +1,50 @@
+# Threat-intel "look here first" sources for discover mode.
+# Each source is fetched on schedule; new disclosures are diffed against the per-source
+# watermarks stored in Notion (see notion.state_page_id in settings.yml).
+#
+# kind:
+#   cisa_kev          - CISA Known Exploited Vulnerabilities JSON. New CVEs are resolved
+#                       through GHSA into affected packages (recent_limit caps first-run cost).
+#   github_advisories - GitHub Advisory Database malware advisories (API). Yields compromised
+#                       packages directly — no LLM needed. Most reliable supply-chain source.
+#   rss               - RSS/Atom feed (feedparser). New entries are handed to Bedrock to
+#                       extract any named compromised packages.
+#
+# Add a source by appending an entry; the design keeps each kind independently parseable.
+
+sources:
+  # --- Actively-exploited CVEs (authoritative, deterministic) ---
+  - name: cisa-kev
+    kind: cisa_kev
+    url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    recent_limit: 75   # resolve the N most-recent new additions per run; seed-mark the rest
+
+  # --- Compromised/malicious packages (deterministic, package-level) ---
+  - name: github-malware-advisories
+    kind: github_advisories
+    ecosystems: [npm, pip, rubygems, composer, go, rust, maven, nuget, actions]
+
+  # --- Supply-chain disclosure blogs (Bedrock extracts named packages) ---
+  - name: stepsecurity-blog
+    kind: rss
+    url: https://www.stepsecurity.io/blog/rss.xml
+
+  - name: gitguardian-blog
+    kind: rss
+    url: https://blog.gitguardian.com/rss/
+
+  - name: thehackernews
+    kind: rss
+    url: https://feeds.feedburner.com/TheHackersNews
+
+  # --- Google Alerts keyword searches (optional; bring your own feeds) ---
+  # A Google Alert can deliver an RSS feed that is personal to your Google account.
+  # Setup: google.com/alerts -> create alert -> Show options -> Deliver to: RSS feed
+  #   (set "How often: As-it-happens" and "How many: All results"), then copy the feed
+  #   URL here. Uncomment and replace the placeholder ids with your own feed/alert ids.
+  # - name: google-alert-supply-chain-attack
+  #   kind: rss
+  #   url: https://www.google.com/alerts/feeds/<YOUR_FEED_ID>/<YOUR_ALERT_ID>  # query: "supply chain attack" npm OR pypi OR package
+  # - name: google-alert-malicious-package
+  #   kind: rss
+  #   url: https://www.google.com/alerts/feeds/<YOUR_FEED_ID>/<YOUR_ALERT_ID>  # query: "malicious package" npm OR pypi published
