@@ -1,3 +1,3 @@
 # Code ownership for pathogen-sweeper.
 # Security Engineering owns the entire repo — required reviewer on all changes.
-* @dbt-labs/seceng
+* @dbt-labs/ops-platform
